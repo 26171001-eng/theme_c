@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $host = '127.0.0.1';
-$dbname = 'conanadd';
+$dbname = 'theme_c_login_mission';
 $user = 'root';
 $pass = '';
 $charset = 'utf8mb4';
