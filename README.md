@@ -1,53 +1,43 @@
-CREATE DATABASE IF NOT EXISTS theme_c_login_mission DEFAULT CHARACTER SET utf8mb4;
-USE theme_c_login_mission;
+# コース①【基礎・標準】ログインボーナス ＆ デイリーミッションAPI
 
-CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL,
-    gold INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ソーシャルゲーム等における「1日1回のログインボーナス配布」と「デイリーミッション進捗・報酬受取」を管理するバックエンド Web API です。
 
-CREATE TABLE IF NOT EXISTS login_logs (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    login_date DATE NOT NULL,
-    bonus_gold INT NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_user_login_date (user_id, login_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+## 動作確認デモ動画
+以下の 3 パターンの挙動をブラウザから検証しています。
+1. **正常受取（`HTTP 200`）**：初回ログインボーナス（+200G）および達成済みミッション報酬の付与
+2. **二重受取ブロック（`HTTP 409`）**：同一日内の連続リクエストを検知し `already_claimed` でブロック
+3. **条件未達成エラー（`HTTP 400`）**：進捗不足（2/3）のミッション報酬受取リクエストを拒否
 
-CREATE TABLE IF NOT EXISTS missions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    title VARCHAR(100) NOT NULL,
-    target_count INT NOT NULL,
-    reward_gold INT NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+（ここに撮影した動画をドラッグ＆ドロップして埋め込み）
 
-CREATE TABLE IF NOT EXISTS user_missions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    mission_id INT NOT NULL,
-    mission_date DATE NOT NULL,
-    progress_count INT NOT NULL DEFAULT 0,
-    is_claimed TINYINT(1) NOT NULL DEFAULT 0,
-    claimed_at DATETIME NULL,
-    UNIQUE KEY uq_user_mission_date (user_id, mission_id, mission_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+---
 
-INSERT IGNORE INTO users (id, username, gold) VALUES
-(1, '江戸川コナン', 1000),
-(2, '灰原哀', 1500);
+## 工夫した点・頑張ったこと
 
-INSERT IGNORE INTO missions (id, title, target_count, reward_gold) VALUES
-(1, 'ゲームにログインする', 1, 100),
-(2, 'ステージを3回クリアする', 3, 200),
-(3, 'フレンドに挨拶を送る', 1, 150);
+1. **二重受取（多重リクエスト）を確実に防ぐ排他制御の実装**
+   * 通信リトライやボタン連打による報酬の重複付与を防ぐため、DB 側では `login_logs` に `(user_id, login_date)`、`user_missions` に `(user_id, mission_id, mission_date)` の `UNIQUE` 制約を設定しました。
+   * さらに PHP 側では `beginTransaction()` と `SELECT ... FOR UPDATE` による行ロックを組み合わせ、重複時は `rollBack()` のうえ `HTTP 409 Conflict` を返す設計にしました。
+2. **プリペアドステートメントによる SQL インジェクション対策**
+   * ユーザーIDやミッションIDなどの入力値を扱うすべての SQL クエリで `PDO::prepare()` と `execute()` を徹底し、型チェックとあわせて安全性を確保しました。
+3. **クライアントが扱いやすい統一 JSON レスポンスと HTTP ステータス設計**
+   * 正常系（`200`）・パラメータ不正や条件未達成（`400`）・ユーザー不在（`404`）・受取済み重複（`409`）・サーバーエラー（`500`）を明確に分け、エラー時も原因が判別できる JSON 形式で返却するようにしました。
 
-INSERT IGNORE INTO user_missions (user_id, mission_id, mission_date, progress_count, is_claimed) VALUES
-(1, 1, CURDATE(), 1, 0),
-(1, 2, CURDATE(), 2, 0),
-(1, 3, CURDATE(), 1, 0),
-(2, 1, CURDATE(), 1, 0),
-(2, 2, CURDATE(), 2, 0),
-(2, 3, CURDATE(), 1, 0);
+---
+
+## 技術スタック
+* **言語 / ランタイム**: PHP 8.x
+* **データベース**: MySQL (InnoDB)
+* **DB接続**: PDO（プリペアドステートメント使用）
+* **開発環境**: XAMPP / Visual Studio 2025
+
+## ディレクトリ構成
+```text
+.
+├── README.md
+├── api/
+│   ├── db.php                   # DB接続設定（PDO）
+│   ├── claim_login_bonus.php    # ログインボーナス受取 API (POST)
+│   ├── get_missions.php         # ミッション一覧・所持ゴールド取得 API (GET)
+│   └── claim_mission_reward.php # ミッション報酬受取 API (POST)
+└── sql/
+    └── schema.sql               # データベース・テーブル定義（DDL）・初期データ
