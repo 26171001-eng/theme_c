@@ -48,7 +48,7 @@
             font-size: 0.95rem;
         }
 
-        select, input {
+        select {
             padding: 8px 12px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
@@ -179,67 +179,67 @@
     </div>
 
     <script>
-                async function callApi(url, options = {}) {
-                    const reqUrlEl = document.getElementById('reqUrl');
-                    const statusEl = document.getElementById('httpStatus');
-                    const resultEl = document.getElementById('resultBox');
+        async function callApi(url, options = {}) {
+            const reqUrlEl = document.getElementById('reqUrl');
+            const statusEl = document.getElementById('httpStatus');
+            const resultEl = document.getElementById('resultBox');
 
-                    reqUrlEl.textContent = url;
-                    statusEl.textContent = '通信中...';
-                    statusEl.className = 'badge';
+            reqUrlEl.textContent = url;
+            statusEl.textContent = '通信中...';
+            statusEl.className = 'badge';
 
-                    try {
-                        const res = await fetch(url, options);
-                        const text = await res.text();
+            try {
+                const res = await fetch(url, options);
+                const text = await res.text();
 
-                        statusEl.textContent = `HTTP ${res.status}`;
-                        if (res.ok) {
-                            statusEl.classList.add('ok');
-                        } else if (res.status === 409 || res.status === 400) {
-                            statusEl.classList.add('warn');
-                        } else {
-                            statusEl.classList.add('err');
-                        }
-
-                        try {
-                            const json = JSON.parse(text);
-                            resultEl.textContent = JSON.stringify(json, null, 2);
-                        } catch {
-                            resultEl.textContent = text;
-                        }
-                    } catch (err) {
-                        statusEl.textContent = '通信エラー';
-                        statusEl.classList.add('err');
-                        resultEl.textContent = 'サーバーに接続できませんでした。XAMPPのApacheが起動しているか確認してください。\n' + err;
-                    }
+                statusEl.textContent = `HTTP ${res.status}`;
+                if (res.ok) {
+                    statusEl.classList.add('ok');
+                } else if (res.status === 409 || res.status === 400) {
+                    statusEl.classList.add('warn');
+                } else {
+                    statusEl.classList.add('err');
                 }
 
-                function claimLoginBonus() {
-                    const userId = document.getElementById('userId').value;
-                    callApi('api/claim_login_bonus.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ user_id: Number(userId) })
-                    });
+                try {
+                    const json = JSON.parse(text);
+                    resultEl.textContent = JSON.stringify(json, null, 2);
+                } catch {
+                    resultEl.textContent = text;
                 }
+            } catch (err) {
+                statusEl.textContent = '通信エラー';
+                statusEl.classList.add('err');
+                resultEl.textContent = 'サーバーに接続できませんでした。XAMPPのApacheが起動しているか確認してください。\n' + err;
+            }
+        }
 
-                function getMissions() {
-                    const userId = document.getElementById('userId').value;
-                    callApi(`api/get_missions.php?user_id=${encodeURIComponent(userId)}`);
-                }
+        function claimLoginBonus() {
+            const userId = document.getElementById('userId').value;
+            callApi('api/claim_login_bonus.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: Number(userId) })
+            });
+        }
 
-                function claimMissionReward() {
-                    const userId = document.getElementById('userId').value;
-                    const missionId = document.getElementById('missionId').value;
-                    callApi('api/claim_mission_reward.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            user_id: Number(userId),
-                            mission_id: Number(missionId)
-                        })
-                    });
-                }
+        function getMissions() {
+            const userId = document.getElementById('userId').value;
+            callApi(`api/get_missions.php?user_id=${encodeURIComponent(userId)}`);
+        }
+
+        function claimMissionReward() {
+            const userId = document.getElementById('userId').value;
+            const missionId = document.getElementById('missionId').value;
+            callApi('api/claim_mission_reward.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: Number(userId),
+                    mission_id: Number(missionId)
+                })
+            });
+        }
     </script>
 </body>
 </html>
