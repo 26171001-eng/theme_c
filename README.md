@@ -8,7 +8,26 @@
 2. **二重受取ブロック（`HTTP 409`）**：同一日内の連続リクエストを検知し `already_claimed` でブロック
 3. **条件未達成エラー（`HTTP 400`）**：進捗不足（2/3）のミッション報酬受取リクエストを拒否
 
-（ここに撮影した動画をドラッグ＆ドロップして埋め込み）
+
+
+
+
+
+https://github.com/user-attachments/assets/278ac570-bebd-4de3-88cd-8f0f66761929
+
+
+
+
+
+
+
+https://github.com/user-attachments/assets/862d5ced-cb68-4962-bd99-a04010be52bc
+
+
+
+
+
+
 
 ---
 
