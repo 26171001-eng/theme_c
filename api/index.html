@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theme C - ログインボーナス & デイリーミッション API 動作確認</title>
+    <style>
+        body {
+            font-family: "Segoe UI", "Meiryo", sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            max-width: 820px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            border-left: 5px solid #1d4ed8;
+            padding-left: 12px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        }
+
+            .card h2 {
+                font-size: 1.1rem;
+                margin-top: 0;
+                margin-bottom: 12px;
+                color: #1e293b;
+            }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        label {
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        button {
+            background-color: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+
+            button:hover {
+                background-color: #1d4ed8;
+            }
+
+            button.secondary {
+                background-color: #059669;
+            }
+
+                button.secondary:hover {
+                    background-color: #047857;
+                }
+
+            button.reward {
+                background-color: #d97706;
+            }
+
+                button.reward:hover {
+                    background-color: #b45309;
+                }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+            .badge.ok {
+                background: #dcfce7;
+                color: #166534;
+            }
+
+            .badge.warn {
+                background: #fef3c7;
+                color: #92400e;
+            }
+
+            .badge.err {
+                background: #fee2e2;
+                color: #991b1b;
+            }
+
+        pre {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .hint {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Theme C：ログインボーナス & デイリーミッション API 動作確認</h1>
+
+    <div class="card">
+        <h2>対象プレイヤー選択</h2>
+        <div class="row">
+            <label for="userId">ユーザーID：</label>
+            <select id="userId">
+                <option value="1">1：江戸川コナン（初期 1000G）</option>
+                <option value="2">2：灰原哀（初期 1500G）</option>
+                <option value="999">999：存在しないユーザー（エラーテスト用）</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>API 実行パネル</h2>
+        <div class="row" style="margin-bottom: 14px;">
+            <button onclick="claimLoginBonus()">① ログインボーナスを受け取る</button>
+            <button class="secondary" onclick="getMissions()">② ミッション一覧・所持ゴールド確認</button>
+        </div>
+        <div class="row">
+            <label for="missionId">ミッションID：</label>
+            <select id="missionId">
+                <option value="1">1：ゲームにログインする（達成済・+100G）</option>
+                <option value="2">2：ステージを3回クリアする（未達成 2/3・エラーテスト）</option>
+                <option value="3">3：フレンドに挨拶を送る（達成済・+150G）</option>
+            </select>
+            <button class="reward" onclick="claimMissionReward()">③ ミッション報酬を受け取る</button>
+        </div>
+        <p class="hint">※ ①や③を2回連続で押すと、UNIQUE制約・トランザクションにより HTTP 409（already_claimed）でブロックされることを確認できます。</p>
+    </div>
+
+    <div class="card">
+        <div class="status-bar">
+            <span><strong>リクエストURL：</strong><span id="reqUrl">未実行</span></span>
+            <span id="httpStatus" class="badge">待機中</span>
+        </div>
+        <pre id="resultBox">上のボタンを押すと、APIからのJSONレスポンスがここに表示されます。</pre>
+    </div>
+
+    <script>
+                async function callApi(url, options = {}) {
+                    const reqUrlEl = document.getElementById('reqUrl');
+                    const statusEl = document.getElementById('httpStatus');
+                    const resultEl = document.getElementById('resultBox');
+
+                    reqUrlEl.textContent = url;
+                    statusEl.textContent = '通信中...';
+                    statusEl.className = 'badge';
+
+                    try {
+                        const res = await fetch(url, options);
+                        const text = await res.text();
+
+                        statusEl.textContent = `HTTP ${res.status}`;
+                        if (res.ok) {
+                            statusEl.classList.add('ok');
+                        } else if (res.status === 409 || res.status === 400) {
+                            statusEl.classList.add('warn');
+                        } else {
+                            statusEl.classList.add('err');
+                        }
+
+                        try {
+                            const json = JSON.parse(text);
+                            resultEl.textContent = JSON.stringify(json, null, 2);
+                        } catch {
+                            resultEl.textContent = text;
+                        }
+                    } catch (err) {
+                        statusEl.textContent = '通信エラー';
+                        statusEl.classList.add('err');
+                        resultEl.textContent = 'サーバーに接続できませんでした。XAMPPのApacheが起動しているか確認してください。\n' + err;
+                    }
+                }
+
+                function claimLoginBonus() {
+                    const userId = document.getElementById('userId').value;
+                    callApi('api/claim_login_bonus.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: Number(userId) })
+                    });
+                }
+
+                function getMissions() {
+                    const userId = document.getElementById('userId').value;
+                    callApi(`api/get_missions.php?user_id=${encodeURIComponent(userId)}`);
+                }
+
+                function claimMissionReward() {
+                    const userId = document.getElementById('userId').value;
+                    const missionId = document.getElementById('missionId').value;
+                    callApi('api/claim_mission_reward.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_id: Number(userId),
+                            mission_id: Number(missionId)
+                        })
+                    });
+                }
+    </script>
+</body>
+</html>
